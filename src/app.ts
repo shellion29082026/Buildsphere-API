@@ -27,12 +27,30 @@ app.use(
     maxAge: 600,
   }),
 );
+/** Says in plain words what is missing, without showing any address, login or password. */
+const databaseProblem = (e: any) => {
+  const code = String(e?.code ?? '');
+  if (code === 'ERR_INVALID_URL') return 'DATABASE_URL is not a valid address. Special characters in the password must be URL-encoded';
+  if (['ENOTFOUND', 'EAI_AGAIN'].includes(code)) return 'The host name in DATABASE_URL was not found';
+  if (['ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH'].includes(code) || /timeout/i.test(e?.message ?? ''))
+    return 'The database did not answer. Check the host and port in DATABASE_URL';
+  if (['28P01', '28000'].includes(code) || /password|tenant or user not found/i.test(e?.message ?? ''))
+    return 'The database refused the login in DATABASE_URL';
+  if (code === '3D000') return 'The database named in DATABASE_URL does not exist';
+  if (/certificate/i.test(e?.message ?? '')) return "The database's certificate was not accepted";
+  return 'The database refused the connection. See the API logs';
+};
 app.get('/health', async (_q, s) => {
+  const fail = (problem: string) => s.status(503).json({ status: 'not ready', problem });
+  if (!process.env.DATABASE_URL) return fail('DATABASE_URL is not set');
+  if ((process.env.JWT_SECRET ?? '').length < 32) return fail('JWT_SECRET is not set, or has fewer than 32 characters');
   try {
-    await getPool().query('select 1');
-    s.json({ status: 'ok' });
-  } catch {
-    s.status(503).json({ status: 'database unavailable' });
+    const { rows } = await getPool().query("select to_regclass('public.users') is not null as ready");
+    if (!rows[0].ready) return fail('The database has no tables yet. Run "npm run db:migrate"');
+    return s.json({ status: 'ok' });
+  } catch (e: any) {
+    console.error(JSON.stringify({ level: 'error', message: `Health check: ${e?.message}`, code: e?.code }));
+    return fail(databaseProblem(e));
   }
 });
 app.get('/openapi.json', (_q, s) => {

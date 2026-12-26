@@ -70,7 +70,7 @@ The tests create their own database, run the whole API against it and remove it.
 
 ## Vercel
 
-`vercel.json` and `api/index.ts` are ready. This setup has not been deployed yet.
+`vercel.json` and `api/index.ts` are ready. `"framework": null` must stay: without it Vercel looks for the API in `public` and the build fails. After deploying, open `/health`: it should show `{"status":"ok"}`. If something is missing, it says what, for example that `DATABASE_URL` is not set.
 
 1. Create a PostgreSQL database and run `npm run db:migrate` from your computer.
 2. Set `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_ORIGINS` and `TRUST_PROXY=true` in Vercel. Do not set `MIGRATION_DATABASE_URL` there.

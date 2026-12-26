@@ -15,7 +15,6 @@ export const getPool = () => {
     max: Number(process.env.DB_POOL ?? 10),
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 8_000,
-    statement_timeout: 20_000,
   });
   // PostgreSQL may close idle connections, for example when it restarts. The pool opens new ones, so the API must keep running.
   pool.on('error', (e) => console.error(JSON.stringify({ level: 'error', message: `Database connection lost: ${e.message}` })));
@@ -68,6 +67,8 @@ export async function transaction<T>(a: Actor, work: (db: Db) => Promise<T>): Pr
   const db = await getPool().connect();
   try {
     await db.query('begin');
+    // Set for each transaction, not for the connection: pooled database addresses (Neon, Supabase, PgBouncer) refuse it there.
+    await db.query('set local statement_timeout = 20000');
     await setActor(db, a);
     const out = await nesting.run(true, () => work(db));
     await db.query('commit');
