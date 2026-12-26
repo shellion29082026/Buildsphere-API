@@ -1,6 +1,4 @@
-import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { modules } from '../access.js';
 import { hashPassword } from '../auth.js';
@@ -285,22 +283,4 @@ export async function seed(ownerUrl: string, password: string, log: (s: string) 
   } finally {
     await c.end();
   }
-}
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  if (process.env.NODE_ENV === 'production') {
-    console.error('Sample data is not loaded in production');
-    process.exit(1);
-  }
-  const url = process.env.MIGRATION_DATABASE_URL;
-  if (!url) {
-    console.error('Set MIGRATION_DATABASE_URL. See .env.example.');
-    process.exit(1);
-  }
-  const password = process.env.SEED_PASSWORD ?? randomBytes(9).toString('base64url');
-  await seed(url, password)
-    .then((l) => console.log(`Sample accounts: ${l.join(', ')}\nPassword for all of them: ${password}`))
-    .catch((e) => {
-      console.error(e.message);
-      process.exit(1);
-    });
 }

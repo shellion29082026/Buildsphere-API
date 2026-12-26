@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 
 const folder = new URL('../../migrations/', import.meta.url);
@@ -47,13 +46,3 @@ export async function migrate(ownerUrl: string, appUrl: string, log: (s: string)
     await db.end();
   }
 }
-const need = (k: string) => {
-  const v = process.env[k];
-  if (!v) throw new Error(`Set ${k}. See .env.example.`);
-  return v;
-};
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
-  await migrate(need('MIGRATION_DATABASE_URL'), need('DATABASE_URL')).catch((e) => {
-    console.error(e.message);
-    process.exit(1);
-  });
